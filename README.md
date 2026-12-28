@@ -9,6 +9,10 @@ The entries of the wheel are managed on the settings page and stored in local st
 [{ "id": 1, "name": "Bierpong", "active": true }]
 ```
 
+While spinning, the wheel ticks and, on Android, vibrates. A short fanfare announces the result. The
+sound is generated in `src/feedback.js`. It can be turned off on the settings page, which is stored
+under `saufRad.sound`.
+
 ## Development
 
 ```bash

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   DEFAULT_ENTRIES,
@@ -8,12 +15,14 @@ import {
   loadEntries,
   saveEntries,
 } from '../entries';
+import { loadSoundOn, saveSoundOn } from '../feedback';
 
 function Settings() {
   const navigate = useNavigate();
   const location = useLocation();
   const [entries, setEntries] = useState(loadEntries);
   const [newName, setNewName] = useState('');
+  const [soundOn, setSoundOn] = useState(loadSoundOn);
   const listRef = useRef(null);
   const scrollToEndRef = useRef(false);
   const resetDialogRef = useRef(null);
@@ -63,6 +72,11 @@ function Settings() {
 
   function setAllActive(active) {
     setEntries((previous) => previous.map((entry) => ({ ...entry, active })));
+  }
+
+  function toggleSound() {
+    saveSoundOn(!soundOn);
+    setSoundOn(!soundOn);
   }
 
   function handleReset() {
@@ -168,6 +182,15 @@ function Settings() {
           <ChevronLeft size={32} />
         </button>
         <h1>Settings</h1>
+        <button
+          type='button'
+          className={soundOn ? 'icon-button' : 'icon-button muted'}
+          aria-label='Sound'
+          aria-pressed={soundOn}
+          onClick={toggleSound}
+        >
+          {soundOn ? <Volume2 size={28} /> : <VolumeX size={28} />}
+        </button>
       </footer>
 
       <dialog

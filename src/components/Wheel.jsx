@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { announceResult, prepareFeedback, tick } from '../feedback';
 import { arrangeColors } from '../segmentColors';
 
 const RADIUS = 100;
@@ -81,19 +82,23 @@ function usePointerFlick(discRef, pointerRef, isActive, segmentAngle) {
     function update(time) {
       const rotation = readRotation();
       const elapsed = Math.max(time - lastTime, 0);
-      const moved = (rotation - lastRotation + 360) % 360;
+      const turned = (rotation - lastRotation + 360) % 360;
+      // Rounding can make a resting wheel seem to turn back a tiny bit.
+      const moved = turned < 180 ? turned : 0;
       const pastBorder = rotation % segmentAngle;
-      const sinceRelease = pastBorder - releaseAt;
+      const sinceRelease = (rotation - releaseAt) % segmentAngle;
+      const wasReleased = sinceRelease < moved;
       const swingBack = (from, duration) =>
         from * Math.exp(-duration / POINTER_RETURN_TIME);
 
       angle = swingBack(angle, elapsed);
-      if (sinceRelease < 0) {
+      if (pastBorder < releaseAt) {
         angle = Math.max(angle, pointerAngle(pastBorder));
-      } else if (sinceRelease < moved) {
+      } else if (wasReleased) {
         // The border came and went between two frames.
         angle = swingBack(maxAngle, (sinceRelease / moved) * elapsed);
       }
+      if (wasReleased) tick();
 
       pointer.style.transform = `rotate(${-angle}deg)`;
       lastRotation = rotation;
@@ -136,11 +141,13 @@ function Wheel({ entries, onSpinStart, onResult }) {
     setRotation(rotation + turns * 360 + remaining);
     setDuration(duration);
     setWinner(entries[index]);
+    prepareFeedback();
     onSpinStart();
   }
 
   function handleTransitionEnd() {
     setWinner(null);
+    announceResult();
     onResult(winner);
   }
 

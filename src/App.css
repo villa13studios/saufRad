@@ -92,7 +92,8 @@ textarea {
 
 .wheel-container {
   position: relative;
-  width: min(100%, 32rem, 100dvh - 13rem);
+  width: min(100%, 32rem, 100dvh - 14rem);
+  margin-block: 0.5rem;
 }
 
 /* The rounded clipping also limits the tappable area to the wheel itself. */
@@ -228,6 +229,10 @@ textarea {
 
 .icon-button.danger {
   color: var(--danger-color);
+}
+
+.icon-button.muted {
+  color: var(--muted-color);
 }
 
 /* Same spot as the back button in .page-footer, so opening and closing the
