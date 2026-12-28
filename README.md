@@ -28,8 +28,6 @@ in `public/licenses/`.
 
 ## Deploy to GitHub Pages
 
-```bash
-npm run deploy
-```
-
-Builds the app and publishes `dist/` to the `gh-pages` branch.
+Set the repository's **Settings → Pages → Build and deployment → Source** to
+**GitHub Actions**. Pushes to `main` then build and deploy the app automatically.
+The deployment can also be started manually from the Actions tab.
