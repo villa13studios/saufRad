@@ -136,12 +136,13 @@ textarea {
   stroke-width: 2;
 }
 
+/* Swings around a point near its top edge, driven by Wheel.jsx. */
 .wheel-pointer {
   position: absolute;
   top: -3%;
-  left: 50%;
+  left: 45.5%;
   width: 9%;
-  transform: translateX(-50%);
+  transform-origin: 50% 16.7%;
   fill: var(--text-color);
   stroke: var(--background-color);
   stroke-width: 2;

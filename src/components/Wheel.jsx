@@ -1,15 +1,5 @@
-import { useState } from 'react';
-
-const COLORS = [
-  '#5187e3',
-  '#f2c14e',
-  '#ef6b6b',
-  '#45b8c0',
-  '#a97be0',
-  '#f0924c',
-  '#5fbf77',
-  '#e87bb5',
-];
+import { useEffect, useRef, useState } from 'react';
+import { arrangeColors } from '../segmentColors';
 
 const RADIUS = 100;
 const HUB_RADIUS = 10;
@@ -20,11 +10,18 @@ const LABEL_MAX_SIZE = 10;
 const SPIN = { turns: 7, duration: 8000 };
 const REDUCED_MOTION_SPIN = { turns: 1, duration: 1000 };
 
-// The last segment also touches the first one, so it must not share its color.
-function segmentColor(index, count) {
-  const repeatsFirstColor =
-    index > 0 && index === count - 1 && index % COLORS.length === 0;
-  return COLORS[repeatsFirstColor ? COLORS.length / 2 : index % COLORS.length];
+// The wheel never stops closer to a border than this share of a segment. That
+// keeps the result unambiguous and lets the pointer swing back before the stop.
+const BORDER_MARGIN = 0.12;
+
+// The pointer hangs from a pivot above the rim, see .wheel-pointer in App.css.
+const POINTER_TIP_RADIUS = 89.5;
+const POINTER_LENGTH = 13.5;
+const POINTER_MAX_PUSH = 6;
+const POINTER_RETURN_TIME = 50;
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 // Angles are in degrees, clockwise from the top.
@@ -54,24 +51,86 @@ function labelSize(name, segmentAngle) {
   );
 }
 
+// Angle of the pointer while a border has dragged its tip along by `push`.
+function pointerAngle(push) {
+  const radians = (push * Math.PI) / 180;
+  const offset = POINTER_TIP_RADIUS * Math.sin(radians);
+  return (Math.atan(offset / POINTER_LENGTH) * 180) / Math.PI;
+}
+
+// Every segment border catches the pointer, drags its tip along and lets go.
+function usePointerFlick(discRef, pointerRef, isActive, segmentAngle) {
+  useEffect(() => {
+    if (!isActive || segmentAngle === 360 || prefersReducedMotion()) return;
+
+    const pointer = pointerRef.current;
+    const discStyle = getComputedStyle(discRef.current);
+    const releaseAt = Math.min(POINTER_MAX_PUSH, segmentAngle * 0.1);
+    const maxAngle = pointerAngle(releaseAt);
+
+    function readRotation() {
+      const { a, b } = new DOMMatrix(discStyle.transform);
+      return (Math.atan2(b, a) * 180) / Math.PI + 360;
+    }
+
+    let frame;
+    let angle = 0;
+    let lastRotation = readRotation();
+    let lastTime = performance.now();
+
+    function update(time) {
+      const rotation = readRotation();
+      const elapsed = Math.max(time - lastTime, 0);
+      const moved = (rotation - lastRotation + 360) % 360;
+      const pastBorder = rotation % segmentAngle;
+      const sinceRelease = pastBorder - releaseAt;
+      const swingBack = (from, duration) =>
+        from * Math.exp(-duration / POINTER_RETURN_TIME);
+
+      angle = swingBack(angle, elapsed);
+      if (sinceRelease < 0) {
+        angle = Math.max(angle, pointerAngle(pastBorder));
+      } else if (sinceRelease < moved) {
+        // The border came and went between two frames.
+        angle = swingBack(maxAngle, (sinceRelease / moved) * elapsed);
+      }
+
+      pointer.style.transform = `rotate(${-angle}deg)`;
+      lastRotation = rotation;
+      lastTime = time;
+      frame = requestAnimationFrame(update);
+    }
+
+    frame = requestAnimationFrame(update);
+    return () => {
+      cancelAnimationFrame(frame);
+      pointer.style.transform = '';
+    };
+  }, [discRef, pointerRef, isActive, segmentAngle]);
+}
+
 function Wheel({ entries, onSpinStart, onResult }) {
   const [rotation, setRotation] = useState(0);
   const [duration, setDuration] = useState(0);
   const [winner, setWinner] = useState(null);
   const isSpinning = winner !== null;
   const segmentAngle = 360 / entries.length;
+  const colors = arrangeColors(entries.length);
+  const discRef = useRef(null);
+  const pointerRef = useRef(null);
+
+  usePointerFlick(discRef, pointerRef, isSpinning, segmentAngle);
 
   function spin() {
     if (isSpinning) return;
 
-    const reducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    const { turns, duration } = reducedMotion ? REDUCED_MOTION_SPIN : SPIN;
+    const { turns, duration } = prefersReducedMotion()
+      ? REDUCED_MOTION_SPIN
+      : SPIN;
 
     const index = Math.floor(Math.random() * entries.length);
-    // Stay away from the segment borders so the result is unambiguous.
-    const target = (index + 0.1 + Math.random() * 0.8) * segmentAngle;
+    const position = BORDER_MARGIN + Math.random() * (1 - 2 * BORDER_MARGIN);
+    const target = (index + position) * segmentAngle;
     const remaining = (((-target - rotation) % 360) + 360) % 360;
 
     setRotation(rotation + turns * 360 + remaining);
@@ -95,6 +154,7 @@ function Wheel({ entries, onSpinStart, onResult }) {
         onClick={spin}
       >
         <svg
+          ref={discRef}
           className='wheel-disc'
           viewBox='-100 -100 200 200'
           aria-hidden='true'
@@ -107,7 +167,7 @@ function Wheel({ entries, onSpinStart, onResult }) {
           {entries.map((entry, index) => {
             const start = index * segmentAngle;
             const end = start + segmentAngle;
-            const color = segmentColor(index, entries.length);
+            const color = colors[index];
             return (
               <g key={entry.id}>
                 {entries.length === 1 ? (
@@ -133,7 +193,12 @@ function Wheel({ entries, onSpinStart, onResult }) {
           <circle className='wheel-hub' r={HUB_RADIUS} />
         </svg>
       </button>
-      <svg className='wheel-pointer' viewBox='0 0 24 24' aria-hidden='true'>
+      <svg
+        ref={pointerRef}
+        className='wheel-pointer'
+        viewBox='0 0 24 24'
+        aria-hidden='true'
+      >
         <path d='M 2 2 H 22 L 12 22 Z' />
       </svg>
     </div>
