@@ -185,7 +185,7 @@ function Settings() {
         <button
           type='button'
           className={soundOn ? 'icon-button' : 'icon-button muted'}
-          aria-label='Sound'
+          aria-label='Sound and vibration'
           aria-pressed={soundOn}
           onClick={toggleSound}
         >

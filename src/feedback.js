@@ -1,3 +1,4 @@
+// The sound setting also covers the vibration.
 const SOUND_STORAGE_KEY = 'saufRad.sound';
 
 const TICK_VIBRATION = 15;
@@ -128,15 +129,17 @@ function playNote({ frequency, volume, start, duration, release }) {
 
 // Vibration is missing on iPhones, hence the optional calls.
 export function tick() {
+  if (!isSoundOn) return;
   const now = performance.now();
   if (now - lastTickAt >= MIN_VIBRATION_GAP) {
     navigator.vibrate?.(TICK_VIBRATION);
   }
   lastTickAt = now;
-  if (isSoundOn) playTick();
+  playTick();
 }
 
 export function announceResult() {
+  if (!isSoundOn) return;
   navigator.vibrate?.(RESULT_VIBRATION);
-  if (isSoundOn) FANFARE.forEach(playNote);
+  FANFARE.forEach(playNote);
 }
