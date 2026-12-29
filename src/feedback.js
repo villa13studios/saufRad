@@ -24,7 +24,7 @@ const WOOD_TONES = [
   { frequency: 430, level: 0.35, decay: 0.022 },
 ];
 
-const FANFARE_VOLUME = 0.2;
+const FANFARE_VOLUME = 0.3;
 // Times in seconds. The release is the fade-out at the end of a note. The
 // volume is relative to FANFARE_VOLUME.
 const FANFARE = [
